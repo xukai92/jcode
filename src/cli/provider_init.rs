@@ -105,6 +105,8 @@ pub enum ProviderChoice {
     Copilot,
     Gemini,
     Antigravity,
+    #[value(alias = "vertex-ai", alias = "vertexai", alias = "gcp")]
+    VertexAi,
     Google,
     Auto,
 }
@@ -153,6 +155,7 @@ impl ProviderChoice {
             Self::Copilot => "copilot",
             Self::Gemini => "gemini",
             Self::Antigravity => "antigravity",
+            Self::VertexAi => "vertex-ai",
             Self::Google => "google",
             Self::Auto => "auto",
         }
@@ -1316,6 +1319,12 @@ async fn init_provider_with_options(
             unlock_model_provider();
             crate::env::set_var("JCODE_ACTIVE_PROVIDER", "antigravity");
             Arc::new(provider::antigravity::AntigravityProvider::new())
+        }
+        ProviderChoice::VertexAi => {
+            disable_subscription_runtime_mode();
+            init_notice("Using Vertex AI provider (Claude models via Google Cloud)");
+            lock_model_provider("vertex-ai");
+            Arc::new(provider::MultiProvider::new_fast())
         }
         ProviderChoice::Google => {
             disable_subscription_runtime_mode();
