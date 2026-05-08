@@ -57,6 +57,13 @@ impl MultiProvider {
             .clone()
     }
 
+    pub(super) fn vertex_ai_provider(&self) -> Option<Arc<vertex_ai::VertexAIProvider>> {
+        self.vertex_ai
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
     pub(super) fn openrouter_provider(&self) -> Option<Arc<openrouter::OpenRouterProvider>> {
         self.openrouter
             .read()
@@ -77,6 +84,7 @@ impl MultiProvider {
             ActiveProvider::Gemini => self.gemini_provider().is_some(),
             ActiveProvider::Cursor => self.cursor_provider().is_some(),
             ActiveProvider::Bedrock => self.bedrock_provider().is_some(),
+            ActiveProvider::VertexAI => self.vertex_ai_provider().is_some(),
             ActiveProvider::OpenRouter => self.openrouter_provider().is_some(),
         }
     }

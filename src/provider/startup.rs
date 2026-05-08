@@ -83,6 +83,7 @@ impl MultiProvider {
         let has_gemini_creds = auth::gemini::load_tokens().is_ok();
         let has_cursor_creds = matches!(auth_status.cursor, auth::AuthState::Available);
         let has_bedrock_creds = bedrock::BedrockProvider::has_credentials();
+        let has_vertex_ai_creds = vertex_ai::VertexAIProvider::has_credentials();
         let has_openrouter_creds = openrouter::OpenRouterProvider::has_credentials();
 
         let use_claude_cli = std::env::var("JCODE_USE_CLAUDE_CLI")
@@ -173,6 +174,18 @@ impl MultiProvider {
             None
         };
 
+        let vertex_ai_provider = if has_vertex_ai_creds {
+            match vertex_ai::VertexAIProvider::new() {
+                Ok(p) => Some(Arc::new(p)),
+                Err(e) => {
+                    crate::logging::info(&format!("Failed to initialize Vertex AI: {}", e));
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
         let openrouter = if has_openrouter_creds {
             let named_profile = std::env::var("JCODE_NAMED_PROVIDER_PROFILE")
                 .ok()
@@ -212,6 +225,7 @@ impl MultiProvider {
             gemini: gemini_provider.is_some(),
             cursor: cursor_provider.is_some(),
             bedrock: bedrock_provider.is_some(),
+            vertex_ai: vertex_ai_provider.is_some(),
             openrouter: openrouter.is_some(),
             copilot_premium_zero,
         };
@@ -293,7 +307,7 @@ impl MultiProvider {
                 }
             } else {
                 crate::logging::warn(&format!(
-                    "Unknown default_provider '{}' in config (expected: claude|openai|copilot|antigravity|gemini|cursor|bedrock|openrouter or an OpenAI-compatible profile such as deepseek|comtegra|zai|openai-compatible)",
+                    "Unknown default_provider '{}' in config (expected: claude|openai|copilot|antigravity|gemini|cursor|bedrock|vertex-ai|openrouter or an OpenAI-compatible profile such as deepseek|comtegra|zai|openai-compatible)",
                     pref
                 ));
             }
@@ -308,6 +322,7 @@ impl MultiProvider {
             gemini: RwLock::new(gemini_provider),
             cursor: RwLock::new(cursor_provider),
             bedrock: RwLock::new(bedrock_provider),
+            vertex_ai: RwLock::new(vertex_ai_provider),
             openrouter: RwLock::new(openrouter),
             active: RwLock::new(active),
             use_claude_cli,
@@ -332,7 +347,7 @@ impl MultiProvider {
         result.spawn_openai_catalog_refresh_if_needed();
         result.auto_select_active_multi_account();
         crate::logging::info(&format!(
-            "[TIMING] provider_init: claude={}, anthropic={}, openai={}, copilot={}, antigravity={}, gemini={}, cursor={}, bedrock={}, openrouter={}, total={}ms",
+            "[TIMING] provider_init: claude={}, anthropic={}, openai={}, copilot={}, antigravity={}, gemini={}, cursor={}, bedrock={}, vertex_ai={}, openrouter={}, total={}ms",
             result
                 .claude
                 .read()
@@ -370,6 +385,11 @@ impl MultiProvider {
                 .is_some(),
             result
                 .bedrock
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .is_some(),
+            result
+                .vertex_ai
                 .read()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .is_some(),

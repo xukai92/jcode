@@ -161,6 +161,17 @@ impl MultiProvider {
                     ))
                 }
             }
+            ActiveProvider::VertexAI => {
+                if let Some(vertex_ai) = self.vertex_ai_provider() {
+                    vertex_ai
+                        .complete(messages, tools, system, resume_session_id)
+                        .await
+                } else {
+                    Err(anyhow::anyhow!(
+                        "Vertex AI is not available. Set JCODE_VERTEX_PROJECT and configure GCP credentials."
+                    ))
+                }
+            }
             ActiveProvider::OpenRouter => {
                 let openrouter = self
                     .openrouter
@@ -333,6 +344,23 @@ impl MultiProvider {
                 } else {
                     Err(anyhow::anyhow!(
                         "AWS Bedrock is not available. Configure AWS credentials and region, or set AWS_PROFILE/AWS_REGION."
+                    ))
+                }
+            }
+            ActiveProvider::VertexAI => {
+                if let Some(vertex_ai) = self.vertex_ai_provider() {
+                    vertex_ai
+                        .complete_split(
+                            messages,
+                            tools,
+                            system_static,
+                            system_dynamic,
+                            resume_session_id,
+                        )
+                        .await
+                } else {
+                    Err(anyhow::anyhow!(
+                        "Vertex AI is not available. Set JCODE_VERTEX_PROJECT and configure GCP credentials."
                     ))
                 }
             }
