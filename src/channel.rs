@@ -53,13 +53,20 @@ impl ChannelRegistry {
             )));
         }
 
+        logging::info(&format!(
+            "ChannelRegistry initialized with {} channel(s): [{}]",
+            channels.len(),
+            channels.iter().map(|c| c.name()).collect::<Vec<_>>().join(", ")
+        ));
         Self { channels }
     }
 
     pub fn send_all(&self, text: &str) {
         if tokio::runtime::Handle::try_current().is_err() {
+            logging::warn("send_all called outside tokio runtime, skipping");
             return;
         }
+        logging::debug(&format!("Broadcasting message to {} channel(s)", self.channels.iter().filter(|c| c.is_send_enabled()).count()));
         for ch in self.channels.iter().filter(|c| c.is_send_enabled()) {
             let ch = Arc::clone(ch);
             let text = text.to_string();
@@ -261,6 +268,7 @@ impl DiscordChannel {
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
+            logging::error(&format!("Discord poll_messages failed ({}): {}", status, body));
             anyhow::bail!("Discord messages error ({}): {}", status, body);
         }
 

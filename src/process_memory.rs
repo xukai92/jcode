@@ -1,3 +1,4 @@
+use crate::logging;
 use anyhow::{Result, anyhow};
 #[cfg(feature = "jemalloc")]
 use libc::c_char;
@@ -123,9 +124,12 @@ pub fn snapshot() -> ProcessMemorySnapshot {
 
 #[cfg(target_os = "linux")]
 pub fn snapshot_with_source(source: impl Into<String>) -> ProcessMemorySnapshot {
+    let source = source.into();
+    logging::debug(&format!("Taking memory snapshot (source={})", source));
     let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
+        logging::warn("Failed to read /proc/self/status for memory snapshot");
         let snapshot = ProcessMemorySnapshot::default();
-        record_snapshot(source.into(), snapshot.clone());
+        record_snapshot(source, snapshot.clone());
         return snapshot;
     };
 
@@ -136,7 +140,7 @@ pub fn snapshot_with_source(source: impl Into<String>) -> ProcessMemorySnapshot 
         os: read_linux_memory_info(&status),
         allocator: allocator_info(),
     };
-    record_snapshot(source.into(), snapshot.clone());
+    record_snapshot(source, snapshot.clone());
     snapshot
 }
 
@@ -181,6 +185,7 @@ pub fn allocator_info() -> AllocatorInfo {
 }
 
 pub fn purge_allocator() -> Result<AllocatorTuningInfo> {
+    logging::info("Purging allocator memory");
     #[cfg(feature = "jemalloc")]
     {
         let _ = jemalloc_void_ctl("thread.idle");
@@ -250,6 +255,7 @@ pub fn set_allocator_decay_ms(dirty_ms: isize, muzzy_ms: isize) -> Result<Alloca
 }
 
 pub fn set_allocator_profiling_active(active: bool) -> Result<()> {
+    logging::info(&format!("Setting allocator profiling active={}", active));
     #[cfg(feature = "jemalloc-prof")]
     {
         unsafe {
@@ -327,6 +333,7 @@ pub fn estimate_json_bytes<T: Serialize>(value: &T) -> usize {
 
 fn record_snapshot(source: String, snapshot: ProcessMemorySnapshot) {
     let Ok(mut history) = memory_history().lock() else {
+        logging::warn("Failed to acquire memory history lock for snapshot recording");
         return;
     };
     if history.len() >= MAX_HISTORY_SAMPLES {

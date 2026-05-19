@@ -1,3 +1,4 @@
+use crate::logging;
 use crate::storage;
 mod lifecycle;
 mod state_support;
@@ -255,11 +256,13 @@ enum DeliveryMode {
 
 pub fn is_enabled() -> bool {
     if std::env::var("JCODE_NO_TELEMETRY").is_ok() || std::env::var("DO_NOT_TRACK").is_ok() {
+        logging::debug("Telemetry disabled via environment variable");
         return false;
     }
     if let Ok(dir) = storage::jcode_dir()
         && dir.join("no_telemetry").exists()
     {
+        logging::debug("Telemetry disabled via no_telemetry file");
         return false;
     }
     true
@@ -1361,6 +1364,11 @@ fn begin_session_with_mode(
         resumed_session,
         start_event_sent: false,
     };
+    logging::info(&format!(
+        "Telemetry session started (provider={}, model={})",
+        sanitize_telemetry_label(provider),
+        sanitize_telemetry_label(model)
+    ));
     if let Ok(mut guard) = SESSION_STATE.lock() {
         *guard = Some(state);
     }
@@ -1683,10 +1691,12 @@ pub fn end_session(provider_end: &str, model_end: &str) {
 }
 
 pub fn end_session_with_reason(provider_end: &str, model_end: &str, reason: SessionEndReason) {
+    logging::info(&format!("Telemetry session ending (reason={:?})", reason));
     emit_lifecycle_event("session_end", provider_end, model_end, reason, true);
 }
 
 pub fn record_crash(provider_end: &str, model_end: &str, reason: SessionEndReason) {
+    logging::error(&format!("Session crash recorded (reason={:?})", reason));
     emit_lifecycle_event("session_crash", provider_end, model_end, reason, true);
 }
 

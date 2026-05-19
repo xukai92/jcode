@@ -3,6 +3,7 @@
 //! Provides the same public API as the real embedding module but all
 //! operations return errors or no-ops.
 
+use crate::logging;
 use anyhow::Result;
 use serde::Serialize;
 use std::cmp::Reverse;
@@ -106,15 +107,18 @@ pub struct Embedder;
 
 impl Embedder {
     pub fn load() -> Result<Self> {
+        logging::warn("Attempted to load embedder, but embeddings feature is not compiled");
         anyhow::bail!("Embeddings feature not compiled in this build")
     }
 }
 
 pub fn get_embedder() -> Result<std::sync::Arc<Embedder>> {
+    logging::warn("Attempted to get embedder, but embeddings feature is not compiled");
     anyhow::bail!("Embeddings feature not compiled in this build")
 }
 
 pub fn embed(_text: &str) -> Result<EmbeddingVec> {
+    logging::debug("Embed called on stub module (embeddings feature disabled)");
     anyhow::bail!("Embeddings feature not compiled in this build")
 }
 
@@ -183,6 +187,12 @@ pub fn find_similar(
     threshold: f32,
     top_k: usize,
 ) -> Vec<(usize, f32)> {
+    logging::debug(&format!(
+        "find_similar: {} candidates, threshold={}, top_k={}",
+        candidates.len(),
+        threshold,
+        top_k
+    ));
     let refs: Vec<&[f32]> = candidates.iter().map(|v| v.as_slice()).collect();
     let scores = batch_cosine_similarity(query, &refs);
     top_k_scored(

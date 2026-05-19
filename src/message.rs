@@ -1,4 +1,5 @@
 use crate::bus::{BackgroundTaskCompleted, BackgroundTaskProgressEvent, BackgroundTaskStatus};
+use crate::logging;
 use base64::Engine as _;
 use regex::Regex;
 use std::collections::HashSet;
@@ -27,6 +28,7 @@ fn compile_static_regex(pattern: &str) -> Option<Regex> {
     match Regex::new(pattern) {
         Ok(regex) => Some(regex),
         Err(err) => {
+            logging::error(&format!("Failed to compile static regex: {err}"));
             eprintln!("jcode: failed to compile static regex: {err}");
             None
         }
@@ -60,6 +62,8 @@ pub fn redact_secrets(text: &str) -> String {
     {
         return text.to_string();
     }
+
+    logging::debug("Potential secret pattern detected, applying redaction");
 
     static DIRECT_PATTERNS: OnceLock<Vec<Regex>> = OnceLock::new();
     static ASSIGNMENT_PATTERNS: OnceLock<Vec<Regex>> = OnceLock::new();
@@ -237,8 +241,14 @@ pub fn generated_image_visual_context_blocks(
     let path_ref = Path::new(path);
     let metadata = std::fs::metadata(path_ref).ok()?;
     if !metadata.is_file() || metadata.len() > GENERATED_IMAGE_MAX_AUTO_VISION_BYTES {
+        logging::warn(&format!(
+            "Skipping image visual context: file={} size={}",
+            path,
+            metadata.len()
+        ));
         return None;
     }
+    logging::info(&format!("Building visual context blocks for generated image: {}", path));
 
     let data = std::fs::read(path_ref).ok()?;
     let media_type = generated_image_media_type(path_ref, output_format).to_string();
