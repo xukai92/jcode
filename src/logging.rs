@@ -5,6 +5,7 @@
 //! Supports thread-local context for server, session, provider, and model info.
 
 use chrono::Local;
+use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
@@ -70,13 +71,13 @@ pub fn set_provider_info(provider: &str, model: &str) {
     });
 }
 
-/// Get the current context as a prefix string
-fn context_prefix() -> String {
+/// Get the current context as structured JSON fields
+fn context_fields() -> Value {
     if let Some(task_ctx) = task_context_snapshot() {
-        return context_prefix_for(&task_ctx);
+        return context_fields_for(&task_ctx);
     }
 
-    LOG_CONTEXT.with(|c| context_prefix_for(&c.borrow()))
+    LOG_CONTEXT.with(|c| context_fields_for(&c.borrow()))
 }
 
 fn current_task_id() -> Option<String> {
@@ -105,35 +106,29 @@ fn task_context_snapshot() -> Option<LogContext> {
     contexts.get(&task_id).cloned()
 }
 
-fn context_prefix_for(ctx: &LogContext) -> String {
-    let mut parts = Vec::new();
+fn context_fields_for(ctx: &LogContext) -> Value {
+    let mut fields = serde_json::Map::new();
 
     if let Some(ref server) = ctx.server {
-        parts.push(format!("srv:{}", server));
+        fields.insert("srv".to_string(), json!(server));
     }
     if let Some(ref session) = ctx.session {
-        // Truncate session name if too long
         let short = if session.len() > 20 {
             &session[..20]
         } else {
             session
         };
-        parts.push(format!("ses:{}", short));
+        fields.insert("ses".to_string(), json!(short));
     }
     if let Some(ref provider) = ctx.provider {
-        parts.push(format!("prv:{}", provider));
+        fields.insert("prv".to_string(), json!(provider));
     }
     if let Some(ref model) = ctx.model {
-        // Just use first part of model name
         let short = model.split('-').next().unwrap_or(model);
-        parts.push(format!("mod:{}", short));
+        fields.insert("mod".to_string(), json!(short));
     }
 
-    if parts.is_empty() {
-        String::new()
-    } else {
-        format!("[{}] ", parts.join("|"))
-    }
+    Value::Object(fields)
 }
 
 pub struct Logger {
@@ -163,9 +158,36 @@ impl Logger {
     }
 
     fn write(&mut self, level: &str, message: &str) {
-        let timestamp = Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
-        let ctx = context_prefix();
-        let line = format!("[{}] [{}] {}{}\n", timestamp, level, ctx, message);
+        self.write_structured(level, message, serde_json::Map::new());
+    }
+
+    fn write_structured(
+        &mut self,
+        level: &str,
+        message: &str,
+        extra: serde_json::Map<String, Value>,
+    ) {
+        let timestamp = Local::now().format("%Y-%m-%d %H:%M:%S%.3f").to_string();
+        let ctx = context_fields();
+
+        let mut obj = json!({
+            "ts": timestamp,
+            "level": level,
+            "msg": message,
+        });
+
+        if let Value::Object(ctx_map) = ctx {
+            for (k, v) in ctx_map {
+                obj[&k] = v;
+            }
+        }
+
+        for (k, v) in extra {
+            obj[&k] = v;
+        }
+
+        let mut line = obj.to_string();
+        line.push('\n');
         if let Err(err) = self.file.write_all(line.as_bytes()) {
             eprintln!("jcode logger write failed: {err}");
             return;
@@ -247,15 +269,19 @@ pub fn debug(message: &str) {
     reason = "Logger lock + optional logger branching is intentionally straightforward"
 )]
 pub fn tool_call(name: &str, input: &str, output: &str) {
-    let msg = format!(
-        "TOOL[{}] input={} output={}",
-        name,
-        truncate(input, 200),
-        truncate(output, 500)
+    let mut extra = serde_json::Map::new();
+    extra.insert("tool_name".to_string(), json!(name));
+    extra.insert(
+        "tool_input".to_string(),
+        json!(truncate(input, 200)),
+    );
+    extra.insert(
+        "tool_output".to_string(),
+        json!(truncate(output, 500)),
     );
     if let Ok(mut guard) = LOGGER.lock() {
         if let Some(logger) = guard.as_mut() {
-            logger.write("TOOL", &msg);
+            logger.write_structured("TOOL", "tool_call", extra);
         }
     }
 }
@@ -266,10 +292,12 @@ pub fn tool_call(name: &str, input: &str, output: &str) {
     reason = "Logger lock + optional logger branching is intentionally straightforward"
 )]
 pub fn crash(error: &str, context: &str) {
-    let msg = format!("CRASH: {} | Context: {}", error, context);
+    let mut extra = serde_json::Map::new();
+    extra.insert("error".to_string(), json!(error));
+    extra.insert("context".to_string(), json!(context));
     if let Ok(mut guard) = LOGGER.lock() {
         if let Some(logger) = guard.as_mut() {
-            logger.write("CRASH", &msg);
+            logger.write_structured("CRASH", "crash", extra);
         }
     }
 }
