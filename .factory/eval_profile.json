@@ -1,0 +1,53 @@
+{
+  "project_type": "cli_tool",
+  "dimensions": [
+    {
+      "name": "tests",
+      "command": "python3 eval/score.py",
+      "weight": 0.35,
+      "parser": "json",
+      "regex_pattern": null,
+      "description": "Test coverage: ratio of source files with companion tests or inline #[test] fns",
+      "source": "explicit"
+    },
+    {
+      "name": "lint",
+      "command": "python3 eval/score.py",
+      "weight": 0.25,
+      "parser": "json",
+      "regex_pattern": null,
+      "description": "Code quality: penalize unwrap density, unsafe blocks, TODO/FIXME, eprintln",
+      "source": "explicit"
+    },
+    {
+      "name": "observability",
+      "command": "python3 eval/score.py",
+      "weight": 0.15,
+      "parser": "json",
+      "regex_pattern": null,
+      "description": "Telemetry coverage, structured events, error reporting",
+      "source": "explicit"
+    },
+    {
+      "name": "capability_surface",
+      "command": "python3 eval/score.py",
+      "weight": 0.15,
+      "parser": "json",
+      "regex_pattern": null,
+      "description": "Provider count, tool count, MCP files, crate count",
+      "source": "explicit"
+    },
+    {
+      "name": "guard_patterns",
+      "command": "python3 eval/score.py",
+      "weight": 0.1,
+      "parser": "json",
+      "regex_pattern": null,
+      "description": "Error handling patterns: Result types, Option handling, input validation",
+      "source": "explicit"
+    }
+  ],
+  "tier": "explicit",
+  "confidence": 0.9,
+  "human_reviewed": true
+}

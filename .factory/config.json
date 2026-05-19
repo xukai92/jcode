@@ -1,0 +1,38 @@
+{
+  "goal": "Evolve jcode \u2014 a blazing-fast TUI coding agent with multi-model support, swarm coordination, and 30+ tools \u2014 by improving code quality, test coverage, observability, and expanding capabilities.",
+  "scope": [
+    "src/**/*.rs",
+    "crates/**/*.rs"
+  ],
+  "guards": [
+    "Do not delete or overwrite existing tests",
+    "Do not modify files outside the declared scope",
+    "Do not introduce secrets or credentials into the repository"
+  ],
+  "eval_command": "python eval/score.py",
+  "eval_threshold": 0.55,
+  "constraints": [
+    "Prefer small, incremental changes over large rewrites",
+    "Each change should be accompanied by at least one test",
+    "Follow the existing code style and conventions",
+    "This is a Rust project \u2014 cargo is not available in the eval environment, so evals use static analysis"
+  ],
+  "hypothesis_budget": {
+    "min_growth": 2,
+    "max_new": 2
+  },
+  "target_branch": "master",
+  "smoke_test": "python eval/score.py > /dev/null 2>&1",
+  "project_eval": [],
+  "eval_weights": {
+    "hygiene": 0.5,
+    "growth": 0.5,
+    "project": 0.0
+  },
+  "research_target": null,
+  "mutable_surfaces": [],
+  "fixed_surfaces": [],
+  "research_constraints": [],
+  "cost_budget": null,
+  "hard_constraints": []
+}
